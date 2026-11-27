@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estante · Buscador de livros</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#263933;background:#f7f5ee;line-height:1.5}*{box-sizing:border-box}body{margin:0}header{background:#16372d;color:#f8f5e9;padding:28px max(24px,calc((100% - 1100px)/2)) 46px}nav{display:flex;justify-content:space-between;gap:16px;align-items:center}nav strong{font-size:21px}h1{font:normal clamp(42px,7vw,76px)/1 Georgia,serif;margin:46px 0 14px;letter-spacing:-.045em}p{margin:0 0 16px}header p{color:#e0e7d9}main{max-width:1148px;margin:auto;padding:26px 24px 50px}form.search{display:grid;grid-template-columns:1fr auto auto;gap:8px;max-width:760px}input,select,button{font:inherit;padding:10px 12px;border-radius:8px;border:1px solid #c9d1c7;min-width:0;color:#20372d;background:white}button{cursor:pointer;font-weight:650}button:disabled{cursor:wait;opacity:.55}.primary{background:#e9c87d;border-color:#e9c87d;color:#24362b}.layout{display:grid;grid-template-columns:255px 1fr;gap:28px}.panel,article,details,.notice{border:1px solid #dedfd2;background:#fffdf7;border-radius:14px;padding:19px}h2{font:normal 29px Georgia,serif;margin:0}label{display:grid;gap:5px;margin:14px 0;font-size:14px;font-weight:650}small,.muted{color:#53665d}.notice{margin-bottom:18px;padding:12px 16px}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin:14px 0}article{display:grid;grid-template-columns:62px 1fr;gap:13px;overflow-wrap:anywhere}article img,.cover{width:62px;height:88px;object-fit:contain;background:#e3ebdc;border-radius:5px}.cover{display:grid;place-items:center;color:#315e49;font:32px Georgia,serif}h3{margin:0 0 6px;line-height:1.25;font-size:17px}.stars{color:#795300;font-weight:750}a{color:#285e49;text-underline-offset:3px}header a{color:white}details{margin-top:20px}summary{cursor:pointer;font-weight:650}#key{width:min(100%,420px)}#next{margin-top:8px}.status{margin-top:6px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}button.ghost{background:transparent;color:#fff;border-color:#9ab3a4}@media(max-width:790px){.list{grid-template-columns:1fr}}@media(max-width:580px){.layout{grid-template-columns:1fr}.search input{grid-column:1/-1}form.search{grid-template-columns:1fr 1fr}h1{margin-top:32px}}
+[hidden]{display:none!important}.tabs{display:flex;gap:8px;margin-bottom:20px}.tabs [aria-pressed=true]{background:#16372d;color:white}.review-list{display:grid;gap:12px;margin-top:16px}.review-list article{display:block}.review-list p{margin:8px 0 0;white-space:pre-wrap}.review-book{margin-bottom:8px}.review-books{margin:12px 0;padding-left:22px}
+#settings{scroll-margin-block:24px}#settings.highlight{outline:3px solid #aa761a;outline-offset:4px}
+</style>
+<header>
+<nav><strong>▤ Estante</strong><button type="button" class="ghost" id="connect">Conectar busca ao vivo</button></nav>
+<h1>Encontre livros na Amazon</h1>
+<p>Pesquise por tema, título ou autor e refine pelos dados de avaliações.</p>
+<form id="search" class="search">
+<input id="query" type="search" aria-label="Tema, título ou autor" placeholder="Ex.: no-code, automação, criação de sistemas" maxlength="200" required>
+<select id="market" aria-label="Loja Amazon"><option value="amazon.com.br">Amazon Brasil</option><option value="amazon.com">Amazon EUA</option></select>
+<button id="submit" class="primary">Buscar</button>
+</form>
+<div class="actions"><a id="amazon" target="_blank" rel="noopener">Abrir pesquisa na Amazon ↗</a></div>
+</header>
+<main>
+<div id="mode" class="notice"></div>
+<nav class="tabs" aria-label="Seções do buscador">
+<button id="show-books" type="button" aria-pressed="true" aria-controls="book-panel">Livros</button>
+<button id="show-reviews" type="button" aria-pressed="false" aria-controls="review-panel">Avaliações dos 5 primeiros</button>
+</nav>
+<div class="layout" id="book-panel">
+<aside>
+<form id="filters" class="panel">
+<div class="row"><h2>Filtros</h2><button type="reset">Limpar</button></div>
+<label>Nota média mínima<input id="rating" type="number" min="0" max="5" step="0.1" placeholder="Ex.: 4,5"></label>
+<label>Total mínimo de avaliações<input id="total" type="number" min="0" step="1" placeholder="Ex.: 100"></label>
+<label>Estrelas da avaliação<select id="star"><option value="5">5 estrelas</option><option value="4">4 estrelas</option><option value="3">3 estrelas</option><option value="2">2 estrelas</option><option value="1">1 estrela</option></select></label>
+<label>Quantidade mínima nessa faixa<input id="count" type="number" min="0" step="1" placeholder="Ex.: 100"></label>
+<small>Os filtros preenchidos são aplicados em conjunto. As contagens por estrela são estimadas.</small>
+<div class="actions"><button id="preset" type="button">100 ou mais de 5 ★</button></div>
+</form>
+</aside>
+<section>
+<div class="row"><h2>Resultados</h2><select id="sort" aria-label="Ordenar resultados"><option value="">Relevância</option><option value="rating">Maior nota</option><option value="total">Mais avaliações</option><option value="star">Mais avaliações na faixa</option></select></div>
+<div id="status" class="muted status" role="status"></div>
+<div id="list" class="list"></div>
+<button id="next" type="button" hidden>Carregar próxima página</button>
+</section>
+</div>
+<section id="review-panel" hidden>
+<div class="panel">
+<div class="row"><h2>Avaliações</h2><label>Nota da avaliação
+<select id="review-star"><option value="0">Todas as notas</option><option value="5">5 estrelas</option><option value="4">4 estrelas</option><option value="3">3 estrelas</option><option value="2">2 estrelas</option><option value="1">1 estrela</option></select>
+</label></div>
+<p>Comentários escritos dos cinco primeiros livros da lista atual, conforme os filtros e a ordenação de Livros. Cada página consultada pode consumir créditos.</p>
+<ol class="review-books" id="review-books"></ol>
+<div id="review-status" class="muted" role="status"></div>
+<div class="actions">
+<button id="review-next" type="button" hidden>Carregar mais avaliações</button>
+<button id="review-all" type="button" hidden>Carregar todas as disponíveis</button>
+<button id="review-stop" type="button" hidden>Parar carregamento</button>
+</div>
+</div>
+<div id="review-list" class="review-list"></div>
+</section>
+<details id="settings"><summary>Busca ao vivo com Rainforest API</summary>
+<p>Use sua chave para consultar o catálogo. A chave é salva neste navegador. Use “Remover chave e usar demonstração” para apagá-la. Consultar a distribuição por estrela usa créditos adicionais.</p>
+<p><a href="https://app.rainforestapi.com/login" target="_blank" rel="noopener">Entrar na Rainforest API para obter a chave ↗</a></p>
+<form id="credentials"><label>Chave Rainforest API<input id="key" type="password" autocomplete="off" required></label><button class="primary">Conectar</button> <button id="demo" type="button">Remover chave e usar demonstração</button></form>
+</details>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const number = new Intl.NumberFormat('pt-BR');
+const sample = [
+ ['No-code na prática','Sistemas personalizados',4.8,265,[1,1,3,9,86]],
+ ['Automações para pequenos negócios','Automação sem código',4.4,182,[4,3,7,21,65]],
+ ['Seu primeiro sistema sem programar','No-code e processos',4.9,76,[0,0,1,8,91]],
+ ['Planilhas que viram aplicativos','No-code e planilhas',4.6,145,[2,2,5,13,78]],
+ ['Banco de dados para iniciantes','Dados e sistemas',4.3,312,[5,4,9,16,66]],
+ ['Validação de produtos digitais','Negócios e tecnologia',4.2,97,[5,4,12,24,55]]
+].map(([title,subject,rating,total,percent])=>({title,subject,rating,total,breakdown:Object.fromEntries(percent.map((p,i)=>[i+1,Math.round(p*total/100)]))}));
+const keyStorage = 'estante.rainforestApiKey';
+let savedKey = '';
+try { savedKey = localStorage.getItem(keyStorage)?.trim() ?? ''; } catch {}
+let key=savedKey, books=key?[]:sample, query='', store='amazon.com.br', page=0, more=false, busy=false, status='', version=0;
+const searchLink = (term, domain) => 'https://www.'+domain+'/s?i=stripbooks&k='+encodeURIComponent(term);
+const fold = s => s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
+const minimum = id => $(id).validity.valid && $(id).value!=='' ? $(id).valueAsNumber : null;
+const meets = (value,min) => min===null || (Number.isFinite(value)&&value>=min);
+const make = (tag, value, cls) => {const el=document.createElement(tag); if(value!==undefined) el.textContent=value; if(cls) el.className=cls;return el};
+function visibleBooks(){
+ const star=$('star').value, count=minimum('count'), sort=$('sort').value;
+ const current=books.filter(b=>meets(b.total,minimum('total'))&&meets(b.rating,minimum('rating'))&&meets(b.breakdown?.[star],count));
+ if(sort){const value=b=>sort==='star'?b.breakdown?.[star]:b[sort];current.sort((a,b)=>(value(b)??-1)-(value(a)??-1));}
+ return current;
+}
+function render(){
+ const star=$('star').value, count=minimum('count'), current=visibleBooks();
+ $('amazon').href=searchLink($('query').value,$('market').value);
+ $('mode').textContent=key?'Busca ao vivo · '+($('market').value==='amazon.com.br'?'Amazon Brasil':'Amazon EUA'):'Modo demonstração · livros e avaliações ilustrativos.';
+ $('status').textContent=status || (key&&!page?'Digite um tema para consultar a Amazon.':current.length+' de '+books.length+' livros carregados'+(current.length?'':' · Nenhum livro atende aos critérios.'));
+ $('list').replaceChildren(...current.map(b=>{
+  const card=make('article'), body=make('div'), cover=make('div','▤','cover');
+  if(b.image){const img=make('img');img.src=b.image;img.alt='';img.loading='lazy';img.onerror=()=>img.replaceWith(cover);card.append(img);} else card.append(cover);
+  body.append(make('h3',b.title));
+  if(b.subject)body.append(make('small',b.subject));
+  body.append(make('div',b.rating==null?'Nota indisponível':'★ '+number.format(b.rating)+' / 5','stars'));
+  body.append(make('div',b.total==null?'Total indisponível':number.format(b.total)+' avaliações'));
+  if(b.breakdown?.[star]!=null)body.append(make('small','≈ '+number.format(b.breakdown[star])+' de '+star+' ★'));
+  else if(b.breakdown || count!==null)body.append(make('small','Distribuição indisponível'));
+  if(b.asin){const row=make('div'),link=make('a','Ver na Amazon ↗');link.href='https://www.'+store+'/dp/'+b.asin;link.target='_blank';link.rel='noopener';row.append(link);body.append(row);}
+  card.append(body);return card;
+ }));
+ $('next').hidden=!key||!more;$('next').disabled=busy;$('submit').disabled=busy;$('market').disabled=busy;
+ if(!$('review-panel').hidden)syncReviews();
+}
+async function request(payload){
+ const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,key,store})});
+ const data=await response.json();if(!response.ok) throw Error(data.error||'Falha na consulta.');return data;
+}
+async function hydrate(){
+ if(!key||busy||(minimum('count')===null&&$('sort').value!=='star'))return;
+ const candidates=books.filter(b=>!b.breakdown&&meets(b.total,minimum('total'))&&meets(b.rating,minimum('rating'))&&meets(b.total,minimum('count')));
+ if(!candidates.length)return;
+ const run=version;
+ busy=true;status='Consultando a distribuição por estrela…';render();
+ let errors=0;
+ for(let i=0;i<candidates.length&&run===version;i+=4){
+  await Promise.all(candidates.slice(i,i+4).map(async b=>{
+   try{const result=await request({asin:b.asin});Object.assign(b,result);}
+   catch{errors++;}
+  }));
+ }
+ if(run!==version)return;
+ busy=false;status=errors?errors+' distribuições não puderam ser consultadas. Os filtros usam os dados disponíveis.':'';render();
+}
+async function loadPage(target){
+ const run=version;
+ busy=true;status='Buscando livros na Amazon…';render();
+ try{
+  const data=await request({query,page:target});
+  if(run!==version)return;
+  const unique=new Map(books.map(b=>[b.asin,b]));
+  for(const book of data.books)if(!unique.has(book.asin))unique.set(book.asin,book);
+  books=[...unique.values()];page=target;more=data.more;status='';
+ }catch(error){if(run===version)status=error.message;}
+ finally{if(run===version){busy=false;render();if(!status)void hydrate();}}
+}
+const demoReviews = [
+ [5,'Muito prático','Montei meu primeiro sistema de cadastro com os exemplos.'],
+ [4,'Bom ponto de partida','Os passos são claros. Gostaria de mais exemplos de integração.'],
+ [3,'Uma introdução','Ajuda a começar, mas cobre pouco os casos mais complexos.'],
+ [2,'Poucos exemplos reais','Faltou mostrar como adaptar o processo a um negócio pequeno.'],
+ [1,'Difícil de acompanhar','Algumas etapas pressupõem experiência com a ferramenta.']
+];
+let reviewContext;
+const pendingReviews = group => group.pages.filter(book=>book.more);
+function showReviewCards(group){
+ const rows=group.pages.flatMap(book=>book.reviews.map(review=>({book,review})));
+ const failures=group.pages.filter(book=>book.error);
+ $('review-books').replaceChildren(...group.pages.map(book=>make('li',book.title+(book.error?' · falha na última consulta':''))));
+ $('review-list').replaceChildren(...rows.map(({book,review})=>{
+  const card=make('article');
+  card.append(make('div',book.title,'muted review-book'),make('div',review.rating==null?'Nota indisponível':'★ '+review.rating+' / 5','stars'));
+  if(review.title)card.append(make('h3',review.title));
+  if(review.body)card.append(make('p',review.body));
+  if(review.date)card.append(make('small',review.date,'muted'));
+  return card;
+ }));
+ const count=rows.length+' comentários carregados.';
+ $('review-status').textContent=group.loading?'Carregando páginas… '+count:
+  !group.pages.length?'Nenhum livro na lista atual.':
+  failures.length?count+' Falha ao consultar '+failures.length+' livro(s). Você pode tentar novamente.':
+  rows.length?count+(pendingReviews(group).length?' Há mais páginas para consultar.':''):
+  'Nenhum comentário disponível para este filtro.';
+ const pending=pendingReviews(group).length>0;
+ $('review-next').hidden=!pending||group.loading;
+ $('review-all').hidden=!pending||group.loading;
+ $('review-stop').hidden=!group.loading;
+}
+async function loadReviews(group, all=false){
+ if(group.loading)return;
+ group.loading=true;group.stop=false;
+ showReviewCards(group);
+ do{
+  await Promise.all(pendingReviews(group).map(async book=>{
+   try{
+    const data=await request({type:'reviews',asin:book.asin,page:book.page,star:group.star});
+    for(const review of data.reviews){
+     if(review.id && book.ids.has(review.id))continue;
+     if(review.id)book.ids.add(review.id);
+     if(!group.star||review.rating===group.star)book.reviews.push(review);
+    }
+    book.page++;
+    book.more=data.more;
+    book.error=false;
+   }catch{book.error=true;}
+  }));
+  if(reviewContext!==group)return;
+  showReviewCards(group);
+ }while(all&&!group.stop&&pendingReviews(group).length&&!group.pages.some(book=>book.error));
+ group.loading=false;
+ showReviewCards(group);
+}
+function syncReviews(){
+ const top=visibleBooks().slice(0,5);
+ const star=Number($('review-star').value);
+ const identity=JSON.stringify([version,star,top.map(book=>book.asin??book.title)]);
+ if(reviewContext?.identity===identity)return;
+ const pages=top.map((book,index)=>({...book,page:1,more:!!key,ids:new Set(),reviews:key?[]:
+  demoReviews.filter(([rating])=>!star||rating===star).map(([rating,title,body])=>({
+   rating,title,body:index%2===0?body:body.replace(/sistema de cadastro/g,'fluxo de trabalho')
+  }))}));
+ reviewContext={identity,pages,star,loading:false};
+ if(key&&pages.length)void loadReviews(reviewContext);
+ else showReviewCards(reviewContext);
+}
+function showSection(reviews){
+ $('book-panel').hidden=reviews;$('review-panel').hidden=!reviews;
+ $('show-books').setAttribute('aria-pressed',String(!reviews));
+ $('show-reviews').setAttribute('aria-pressed',String(reviews));
+ if(reviews)syncReviews();
+}
+$('show-books').onclick=()=>showSection(false);
+$('show-reviews').onclick=()=>showSection(true);
+$('review-star').onchange=syncReviews;
+$('review-next').onclick=()=>void loadReviews(reviewContext);
+$('review-all').onclick=()=>void loadReviews(reviewContext,true);
+$('review-stop').onclick=()=>{reviewContext.stop=true;};
+let highlightTimer;
+function highlightSettings(){
+ const settings=$('settings');
+ settings.open=true;
+ settings.classList.add('highlight');
+ settings.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'center'});
+ clearTimeout(highlightTimer);
+ highlightTimer=setTimeout(()=>settings.classList.remove('highlight'),3000);
+}
+$('search').onsubmit=event=>{
+ event.preventDefault();query=$('query').value.trim();if(!query||busy)return;
+ version++;store=$('market').value;status='';
+ if(!key&&event.submitter===$('submit'))highlightSettings();
+ if(key){books=[];page=0;more=false;void loadPage(1);}
+ else {const terms=fold(query).split(/\s+/);books=sample.filter(b=>terms.every(t=>fold(b.title+' '+b.subject).includes(t)));render();}
+};
+$('filters').oninput=()=>{if(!busy)status='';render();};
+$('filters').onchange=hydrate;
+$('filters').onreset=()=>setTimeout(()=>{if(!busy)status='';render();},0);
+$('preset').onclick=()=>{$('star').value='5';$('count').value='100';if(!busy)status='';render();void hydrate();};
+$('sort').onchange=()=>{render();void hydrate();};
+$('market').onchange=()=>{if($('query').value.trim()&&!busy)$('search').requestSubmit();else render();};
+$('query').oninput=()=>$('amazon').href=searchLink($('query').value,$('market').value);
+$('next').onclick=()=>void loadPage(page+1);
+$('connect').onclick=()=>{$('settings').open=true;$('key').focus();};
+$('credentials').onsubmit=event=>{
+ event.preventDefault();const value=$('key').value.trim();if(!value)return;
+ try { localStorage.setItem(keyStorage, value); }
+ catch { $('key').setCustomValidity('O navegador bloqueou o armazenamento local.'); $('key').reportValidity(); return; }
+ version++;key=value;$('key').value='';$('settings').open=false;busy=false;status='';books=[];page=0;more=false;
+ if($('query').value.trim())$('search').requestSubmit();else render();
+};
+$('key').oninput=()=>$('key').setCustomValidity('');
+$('demo').onclick=()=>{
+ try { localStorage.removeItem(keyStorage); }
+ catch { if(key){$('key').setCustomValidity('O navegador bloqueou a remoção da chave salva.');$('key').reportValidity();return;} }
+ $('key').setCustomValidity('');
+ version++;key='';busy=false;status='';page=0;more=false;books=sample;$('query').value='';$('settings').open=false;render();};
+render();
+</script>
+</html>

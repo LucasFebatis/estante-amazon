@@ -22,3 +22,15 @@ Crie um repositório vazio no GitHub e execute na pasta deste projeto:
 git remote add origin https://github.com/SEU-USUARIO/estante-amazon.git
 git push -u origin main
 ```
+
+## Deploy no Coolify
+
+Configure o domínio da aplicação, inicie com `npm start` e use **Ports Exposes** `8787`. Configure estas variáveis de ambiente de runtime:
+
+| Variável | Valor |
+| --- | --- |
+| `APP_HOST` | `0.0.0.0` |
+| `PORT` | `8787` |
+| `APP_ORIGIN` | URL do domínio acessado pelo navegador, por exemplo `https://estante.seudominio.com` |
+
+O proxy precisa alcançar o servidor pela rede do contêiner. A origem configurada permite que as requisições POST da busca ao vivo sejam aceitas pelo servidor.
